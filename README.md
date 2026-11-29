@@ -17,7 +17,7 @@ A lightweight experiment tracking and MLOps platform built with Go and Python.
 - Automated API request validation tests
 - Automated Go testing with GitHub Actions
 - Model artifact upload, listing, and download
-- Initial (for testing) web dashboard for viewing experiments, runs, parameters, and metrics
+- Initial (testing) web dashboard for experiments, runs, metrics, and training graphs
 
 
 ## Tech Stack

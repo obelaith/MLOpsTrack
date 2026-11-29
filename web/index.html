@@ -31,6 +31,17 @@
             background: #eee;
         }
 
+
+        canvas {
+            display: block;
+            width: 100%;
+            max-width: 700px;
+            height: auto;
+            background: white;
+            border: 1px solid #ddd;
+        }
+
+
         #message {
             color: #666;
         }
@@ -103,6 +114,17 @@
     </table>
     <p id="params-message"></p>
 
+    <h3>Training Graphs</h3>
+
+    <h4>Training Loss</h4>
+    <canvas id="train-chart" width="700" height="240"></canvas>
+
+    <h4>Validation Loss</h4>
+    <canvas id="val-chart" width="700" height="240"></canvas>
+
+    <h4>Validation Accuracy</h4>
+    <canvas id="accuracy-chart" width="700" height="240"></canvas>
+
     <h3>Metrics</h3>
     <table>
         <thead>
@@ -121,6 +143,104 @@
 
 
     <script>
+
+
+    function drawChart(metrics, name, canvasId) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext("2d");
+
+        const data = metrics
+            .filter(metric => metric.name === name)
+            .sort((a, b) => a.step - b.step);
+
+        const left = 55;
+        const top = 20;
+        const width = canvas.width - 75;
+        const height = canvas.height - 60;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw axes
+        ctx.strokeStyle = "#aaa";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(left, top);
+        ctx.lineTo(left, top + height);
+        ctx.lineTo(left + width, top + height);
+        ctx.stroke();
+
+        if (data.length === 0) {
+            ctx.fillStyle = "#666";
+            ctx.font = "14px Arial";
+            ctx.fillText("No data", left + 15, top + 30);
+            return;
+        }
+
+        const firstStep = data[0].step;
+        const lastStep = data[data.length - 1].step;
+        const values = data.map(metric => metric.value);
+
+        let min = Math.min(...values);
+        let max = Math.max(...values);
+
+        const padding = (max - min) * 0.1 || 0.05;
+        min -= padding;
+        max += padding;
+
+        const x = step => left + (
+            firstStep === lastStep
+                ? width / 2
+                : (step - firstStep) / (lastStep - firstStep) * width
+        );
+
+        const y = value => top + height -
+            (value - min) / (max - min) * height;
+        
+        // Axis labels
+        ctx.fillStyle = "#555";
+        ctx.font = "12px Arial";
+
+        // Y-axis
+        ctx.textAlign = "right";
+        for (let i = 0; i <= 5; i++) {
+            const value = max - (max - min) * i / 5;
+            const position = top + height * i / 5;
+            ctx.fillText(value.toFixed(3), left - 8, position + 4);
+        }
+
+        // X-axis
+        ctx.textAlign = "center";
+        for (let i = 0; i <= 20; i++) {
+            const step = Math.round(firstStep + (lastStep - firstStep) * i / 20);
+            if (i > 0 && step === Math.round(firstStep + (lastStep - firstStep) * (i - 1) / 20)) {
+                continue;
+            }
+            ctx.fillText(step, x(step), top + height + 23);
+        }
+
+
+        // Draw metric line
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        data.forEach((metric, index) => {
+            if (index === 0) {
+                ctx.moveTo(x(metric.step), y(metric.value));
+            } else {
+                ctx.lineTo(x(metric.step), y(metric.value));
+            }
+        });
+
+        ctx.stroke();
+
+        if (data.length === 1) {
+            ctx.fillStyle = "#2563eb";
+            ctx.beginPath();
+            ctx.arc(x(data[0].step), y(data[0].value), 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
 
 
         let selectedRunId = null;
@@ -144,6 +264,14 @@
             message.textContent = "Loading...";
             paramsTable.replaceChildren();
             metricsTable.replaceChildren();
+
+            for (const id of ["train-chart", "val-chart", "accuracy-chart"]) {
+                const canvas = document.getElementById(id);
+                canvas.getContext("2d").clearRect(
+                    0, 0, canvas.width, canvas.height
+                );
+            }
+
             paramsMessage.textContent = "";
             metricsMessage.textContent = "";
 
@@ -162,6 +290,11 @@
 
                 if (selectedRunId !== run.id) return;
 
+                drawChart(metrics, "train_loss", "train-chart");
+                drawChart(metrics, "val_loss", "val-chart");
+                drawChart(metrics, "val_accuracy", "accuracy-chart");
+
+
                 message.textContent = "";
 
                 for (const param of params) {
@@ -174,8 +307,7 @@
                     const row = metricsTable.insertRow();
                     row.insertCell().textContent = metric.name;
                     row.insertCell().textContent = metric.step;
-                    row.insertCell().textContent = metric.value;
-                    row.insertCell().textContent =
+                    row.insertCell().textContent = metric.value.toFixed(4);                    row.insertCell().textContent =
                         new Date(metric.recorded_at).toLocaleString();
                 }
 
