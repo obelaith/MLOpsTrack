@@ -138,6 +138,23 @@
         <tbody id="metrics"></tbody>
     </table>
     <p id="metrics-message"></p>
+
+
+    <h3>Artifacts</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Size</th>
+                <th>Download</th>
+            </tr>
+        </thead>
+        <tbody id="artifacts"></tbody>
+    </table>
+
+    <p id="artifacts-message"></p>
+
 </section>
 
 
@@ -242,6 +259,51 @@
         }
     }
 
+        
+        async function loadArtifacts(run) {
+            const table = document.getElementById("artifacts");
+            const message = document.getElementById("artifacts-message");
+
+            table.replaceChildren();
+            message.textContent = "Loading artifacts...";
+
+            try {
+                const response = await fetch(`/artifacts?run_id=${run.id}`);
+
+                if (!response.ok) {
+                    throw new Error("Failed to load artifacts");
+                }
+
+                const artifacts = await response.json();
+
+                if (selectedRunId !== run.id) return;
+
+                message.textContent = "";
+
+                if (artifacts.length === 0) {
+                    message.textContent = "No artifacts saved.";
+                    return;
+                }
+
+                for (const artifact of artifacts) {
+                    const row = table.insertRow();
+
+                    row.insertCell().textContent = artifact.name;
+                    row.insertCell().textContent = artifact.size + " bytes";
+
+                    const link = document.createElement("a");
+                    link.textContent = "Download";
+                    link.href = `/artifacts?run_id=${run.id}&name=${encodeURIComponent(artifact.name)}`;
+                    link.download = artifact.name;
+
+                    row.insertCell().appendChild(link);
+                }
+            } catch (error) {
+                if (selectedRunId === run.id) {
+                    message.textContent = error.message;
+                }
+            }
+        }
 
         let selectedRunId = null;
 
@@ -274,6 +336,7 @@
 
             paramsMessage.textContent = "";
             metricsMessage.textContent = "";
+            loadArtifacts(run);
 
             try {
                 const [paramsResponse, metricsResponse] = await Promise.all([
